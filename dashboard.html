@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEBULA 数据驾驶舱 · 实时智能监控</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Roboto+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+  <style>
+    :root {
+      --bg: #070b16;
+      --panel: rgba(13, 22, 43, 0.72);
+      --panel-strong: rgba(16, 28, 55, 0.88);
+      --line: rgba(94, 234, 255, 0.18);
+      --text: #edf7ff;
+      --muted: #8fa7bd;
+      --cyan: #00f2ff;
+      --cyan-soft: rgba(0, 242, 255, 0.15);
+      --purple: #7c3aff;
+      --green: #00ffaa;
+      --amber: #ffcc66;
+      --red: #ff5577;
+      --radius: 22px;
+      --shadow: 0 24px 80px rgba(0, 0, 0, 0.42);
+      --glow: 0 0 26px rgba(0, 242, 255, 0.24);
+      --mono: "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      min-width: 320px;
+      background: var(--bg);
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 12% 10%, rgba(0, 242, 255, 0.20), transparent 30rem),
+        radial-gradient(circle at 80% 0%, rgba(124, 58, 255, 0.24), transparent 34rem),
+        radial-gradient(circle at 88% 72%, rgba(0, 255, 170, 0.12), transparent 28rem),
+        linear-gradient(135deg, #070b16 0%, #0a1020 42%, #0d1224 100%);
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body::before,
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body::before {
+      background-image:
+        linear-gradient(rgba(0, 242, 255, 0.055) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 242, 255, 0.055) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.92), rgba(0, 0, 0, 0.18));
+    }
+
+    body::after {
+      background: linear-gradient(180deg, transparent, rgba(0, 242, 255, 0.07), transparent);
+      height: 36vh;
+      animation: scan 7s linear infinite;
+      opacity: 0.42;
+    }
+
+    a,
+    button {
+      color: inherit;
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+    }
+
+    .shell {
+      position: relative;
+      z-index: 1;
+      width: min(100% - 36px, 1680px);
+      margin: 0 auto;
+      padding: 22px 0 28px;
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 22px;
+      align-items: center;
+      min-height: 92px;
+      margin-bottom: 18px;
+      padding: 18px 22px;
+      border: 1px solid var(--line);
+      border-radius: 26px;
+      background: linear-gradient(135deg, rgba(8, 18, 38, 0.78), rgba(20, 31, 61, 0.54));
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(10px);
+      animation: rise 700ms ease both;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      position: relative;
+      display: grid;
+      flex: 0 0 auto;
+      width: 58px;
+      height: 58px;
+      place-items: center;
+      border-radius: 18px;
+      color: #06111f;
+      background: linear-gradient(135deg, var(--cyan), var(--green));
+      box-shadow: 0 0 34px rgba(0, 242, 255, 0.42);
+    }
+
+    .brand-mark::after {
+      content: "";
+      position: absolute;
+      inset: -8px;
+      border: 1px solid rgba(0, 242, 255, 0.24);
+      border-radius: 24px;
+    }
+
+    .brand-copy {
+      min-width: 0;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      color: var(--cyan);
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+
+    .pulse {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 0 rgba(0, 255, 170, 0.65);
+      animation: pulse 1.8s infinite;
+    }
+
+    h1 {
+      margin: 0;
+      overflow-wrap: anywhere;
+      font-size: clamp(1.5rem, 3vw, 2.8rem);
+      line-height: 1.08;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .clock-card,
+    .status-pill,
+    .refresh-btn {
+      min-height: 44px;
+      border: 1px solid rgba(0, 242, 255, 0.18);
+      border-radius: 16px;
+      background: rgba(7, 14, 29, 0.6);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .clock-card {
+      display: grid;
+      min-width: 164px;
+      padding: 8px 14px;
+    }
+
+    .clock-label {
+      color: var(--muted);
+      font-size: 0.72rem;
+    }
+
+    .clock-value {
+      color: var(--cyan);
+      font-family: var(--mono);
+      font-size: 1.04rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 0 14px;
+      color: #dfffee;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .refresh-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 0 16px;
+      color: #06111f;
+      background: linear-gradient(135deg, var(--cyan), var(--green));
+      cursor: pointer;
+      font-weight: 800;
+      transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease;
+    }
+
+    .refresh-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 30px rgba(0, 242, 255, 0.42);
+      filter: saturate(1.08);
+    }
+
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(0, 242, 255, 0.16);
+      border-radius: var(--radius);
+      background:
+        linear-gradient(135deg, rgba(13, 22, 43, 0.86), rgba(10, 16, 32, 0.68)),
+        rgba(12, 20, 39, 0.72);
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      backdrop-filter: blur(10px);
+      animation: rise 700ms ease both;
+      transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+    }
+
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(120deg, rgba(255, 255, 255, 0.10), transparent 26%),
+        radial-gradient(circle at top right, rgba(0, 242, 255, 0.18), transparent 38%);
+      opacity: 0.72;
+    }
+
+    .card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border-radius: inherit;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.035);
+    }
+
+    .card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(0, 242, 255, 0.42);
+      box-shadow: var(--shadow), var(--glow);
+    }
+
+    .card-content {
+      position: relative;
+      z-index: 1;
+    }
+
+    .kpi-card {
+      grid-column: span 3;
+      min-height: 164px;
+      padding: 22px;
+    }
+
+    .kpi-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .kpi-icon {
+      display: grid;
+      width: 48px;
+      height: 48px;
+      place-items: center;
+      border-radius: 16px;
+      color: var(--cyan);
+      background: rgba(0, 242, 255, 0.10);
+      box-shadow: inset 0 0 18px rgba(0, 242, 255, 0.18);
+    }
+
+    .trend {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 28px;
+      padding: 0 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      background: rgba(0, 255, 170, 0.12);
+      color: var(--green);
+    }
+
+    .trend.down {
+      color: var(--red);
+      background: rgba(255, 85, 119, 0.13);
+    }
+
+    .kpi-label {
+      margin: 0 0 8px;
+      color: var(--muted);
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+
+    .kpi-value {
+      margin: 0;
+      color: #fff;
+      font-family: var(--mono);
+      font-size: clamp(1.6rem, 3vw, 2.28rem);
+      line-height: 1.1;
+      text-shadow: 0 0 18px rgba(0, 242, 255, 0.22);
+      white-space: nowrap;
+    }
+
+    .kpi-foot {
+      margin: 10px 0 0;
+      color: #6f89a3;
+      font-size: 0.8rem;
+    }
+
+    .chart-card,
+    .table-card,
+    .donut-card,
+    .radar-card {
+      padding: 20px;
+    }
+
+    .traffic-card {
+      grid-column: span 8;
+      min-height: 420px;
+    }
+
+    .bar-card {
+      grid-column: span 4;
+      min-height: 420px;
+    }
+
+    .table-card {
+      grid-column: span 7;
+      min-height: 326px;
+    }
+
+    .donut-card {
+      grid-column: span 3;
+      min-height: 326px;
+    }
+
+    .radar-card {
+      grid-column: span 2;
+      min-height: 326px;
+    }
+
+    .card-head {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1.02rem;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+
+    .card-note {
+      display: block;
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 500;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 30px;
+      padding: 0 11px;
+      border: 1px solid rgba(0, 242, 255, 0.18);
+      border-radius: 999px;
+      color: var(--cyan);
+      background: rgba(0, 242, 255, 0.08);
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      white-space: nowrap;
+    }
+
+    .chart {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 330px;
+    }
+
+    .compact-chart {
+      height: 242px;
+    }
+
+    .event-table-wrap {
+      position: relative;
+      z-index: 1;
+      overflow-x: auto;
+      border: 1px solid rgba(0, 242, 255, 0.11);
+      border-radius: 16px;
+      background: rgba(3, 8, 18, 0.26);
+    }
+
+    table {
+      width: 100%;
+      min-width: 620px;
+      border-collapse: collapse;
+    }
+
+    th,
+    td {
+      padding: 14px 16px;
+      text-align: left;
+      border-bottom: 1px solid rgba(143, 167, 189, 0.11);
+      font-size: 0.88rem;
+    }
+
+    th {
+      color: #9fc5d9;
+      background: rgba(0, 242, 255, 0.06);
+      font-size: 0.76rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    tbody tr {
+      transition: background 180ms ease;
+    }
+
+    tbody tr:hover {
+      background: rgba(0, 242, 255, 0.055);
+    }
+
+    .mono {
+      font-family: var(--mono);
+      color: #dff8ff;
+    }
+
+    .source {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: #d6e8f7;
+      font-weight: 700;
+    }
+
+    .source i {
+      color: var(--cyan);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      min-height: 26px;
+      padding: 0 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 800;
+    }
+
+    .badge.success {
+      color: var(--green);
+      background: rgba(0, 255, 170, 0.12);
+    }
+
+    .badge.warning {
+      color: var(--amber);
+      background: rgba(255, 204, 102, 0.13);
+    }
+
+    .badge.danger {
+      color: var(--red);
+      background: rgba(255, 85, 119, 0.13);
+    }
+
+    .floating-dot {
+      position: fixed;
+      z-index: 0;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 18px var(--cyan);
+      opacity: 0.55;
+      animation: float 9s ease-in-out infinite;
+    }
+
+    .floating-dot:nth-child(1) {
+      left: 9%;
+      top: 24%;
+    }
+
+    .floating-dot:nth-child(2) {
+      left: 78%;
+      top: 34%;
+      animation-delay: -3s;
+      background: var(--green);
+      box-shadow: 0 0 18px var(--green);
+    }
+
+    .floating-dot:nth-child(3) {
+      left: 64%;
+      top: 78%;
+      animation-delay: -5s;
+      background: var(--purple);
+      box-shadow: 0 0 18px var(--purple);
+    }
+
+    .is-refreshing .refresh-btn i {
+      animation: spin 700ms linear infinite;
+    }
+
+    @keyframes rise {
+      from {
+        opacity: 0;
+        transform: translateY(18px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes pulse {
+      0% {
+        box-shadow: 0 0 0 0 rgba(0, 255, 170, 0.62);
+      }
+      70% {
+        box-shadow: 0 0 0 12px rgba(0, 255, 170, 0);
+      }
+      100% {
+        box-shadow: 0 0 0 0 rgba(0, 255, 170, 0);
+      }
+    }
+
+    @keyframes scan {
+      0% {
+        transform: translateY(-42vh);
+      }
+      100% {
+        transform: translateY(112vh);
+      }
+    }
+
+    @keyframes float {
+      0%, 100% {
+        transform: translate3d(0, 0, 0);
+      }
+      50% {
+        transform: translate3d(24px, -32px, 0);
+      }
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    @media (max-width: 1200px) {
+      .kpi-card {
+        grid-column: span 6;
+      }
+
+      .traffic-card,
+      .bar-card,
+      .table-card,
+      .donut-card,
+      .radar-card {
+        grid-column: span 12;
+      }
+
+      .radar-card,
+      .donut-card {
+        min-height: 360px;
+      }
+
+      .compact-chart {
+        height: 278px;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .shell {
+        width: min(100% - 24px, 1680px);
+        padding-top: 12px;
+      }
+
+      .topbar {
+        grid-template-columns: 1fr;
+        padding: 16px;
+        border-radius: 20px;
+      }
+
+      .brand-row {
+        align-items: flex-start;
+      }
+
+      .brand-mark {
+        width: 50px;
+        height: 50px;
+        border-radius: 15px;
+      }
+
+      .top-actions {
+        justify-content: stretch;
+      }
+
+      .clock-card,
+      .status-pill,
+      .refresh-btn {
+        flex: 1 1 100%;
+        justify-content: center;
+      }
+
+      .dashboard-grid {
+        gap: 14px;
+      }
+
+      .kpi-card,
+      .traffic-card,
+      .bar-card,
+      .table-card,
+      .donut-card,
+      .radar-card {
+        grid-column: span 12;
+      }
+
+      .kpi-card,
+      .chart-card,
+      .table-card,
+      .donut-card,
+      .radar-card {
+        padding: 16px;
+        border-radius: 18px;
+      }
+
+      .chart {
+        height: 300px;
+      }
+
+      .compact-chart {
+        height: 260px;
+      }
+
+      .card-head {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+  </style>
+</head>
+<body>
+  <span class="floating-dot"></span>
+  <span class="floating-dot"></span>
+  <span class="floating-dot"></span>
+
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand-row">
+        <div class="brand-mark" aria-hidden="true">
+          <i class="fa-solid fa-database"></i>
+        </div>
+        <div class="brand-copy">
+          <span class="eyebrow"><span class="pulse"></span> Cluster Online</span>
+          <h1>NEBULA 数据驾驶舱 · 实时智能监控</h1>
+          <p class="subtitle">数据吞吐量趋势 | 毫秒级洞察 | 多源链路智能巡检</p>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <div class="clock-card" aria-live="polite">
+          <span class="clock-label">CURRENT TIME</span>
+          <span class="clock-value" id="clock">--:--:--</span>
+        </div>
+        <div class="status-pill">
+          <span class="pulse"></span>
+          大数据集群状态：正常
+        </div>
+        <button class="refresh-btn" type="button" id="refreshBtn">
+          <i class="fa-solid fa-rotate"></i>
+          刷新数据
+        </button>
+      </div>
+    </header>
+
+    <main class="dashboard-grid">
+      <section class="card kpi-card" style="animation-delay: 60ms;">
+        <div class="card-content">
+          <div class="kpi-top">
+            <div class="kpi-icon"><i class="fa-solid fa-server"></i></div>
+            <span class="trend"><i class="fa-solid fa-arrow-trend-up"></i> +12.8%</span>
+          </div>
+          <p class="kpi-label">总数据资产</p>
+          <p class="kpi-value"><span class="counter" data-value="18.72">0</span> PB</p>
+          <p class="kpi-foot">跨 32 个数据域完成统一治理</p>
+        </div>
+      </section>
+
+      <section class="card kpi-card" style="animation-delay: 120ms;">
+        <div class="card-content">
+          <div class="kpi-top">
+            <div class="kpi-icon"><i class="fa-solid fa-bolt"></i></div>
+            <span class="trend"><i class="fa-solid fa-arrow-trend-up"></i> +8.4%</span>
+          </div>
+          <p class="kpi-label">实时 QPS</p>
+          <p class="kpi-value"><span class="counter" data-value="46.38">0</span> 万/s</p>
+          <p class="kpi-foot">峰值延迟稳定在 41ms 内</p>
+        </div>
+      </section>
+
+      <section class="card kpi-card" style="animation-delay: 180ms;">
+        <div class="card-content">
+          <div class="kpi-top">
+            <div class="kpi-icon"><i class="fa-solid fa-shield-halved"></i></div>
+            <span class="trend"><i class="fa-solid fa-arrow-trend-up"></i> +2.1%</span>
+          </div>
+          <p class="kpi-label">系统健康度</p>
+          <p class="kpi-value"><span class="counter" data-value="99.36">0</span>%</p>
+          <p class="kpi-foot">核心服务 128/128 在线</p>
+        </div>
+      </section>
+
+      <section class="card kpi-card" style="animation-delay: 240ms;">
+        <div class="card-content">
+          <div class="kpi-top">
+            <div class="kpi-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+            <span class="trend down"><i class="fa-solid fa-arrow-trend-down"></i> -6.7%</span>
+          </div>
+          <p class="kpi-label">异常告警</p>
+          <p class="kpi-value"><span class="counter" data-value="27">0</span> 起</p>
+          <p class="kpi-foot">高优先级告警 3 起待确认</p>
+        </div>
+      </section>
+
+      <section class="card chart-card traffic-card" style="animation-delay: 300ms;">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">实时请求量趋势</h2>
+            <span class="card-note">最近 24 小时请求吞吐量与流量负载趋势</span>
+          </div>
+          <span class="chip"><i class="fa-solid fa-wave-square"></i> LIVE / 24H</span>
+        </div>
+        <div class="chart" id="trafficChart"></div>
+      </section>
+
+      <section class="card chart-card bar-card" style="animation-delay: 360ms;">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">数据来源分布</h2>
+            <span class="card-note">多源接入链路当日入湖量</span>
+          </div>
+          <span class="chip"><i class="fa-solid fa-diagram-project"></i> SOURCE</span>
+        </div>
+        <div class="chart" id="sourceChart"></div>
+      </section>
+
+      <section class="card table-card" style="animation-delay: 420ms;">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">实时数据事件</h2>
+            <span class="card-note">最新流处理任务、入湖事件与异常捕获</span>
+          </div>
+          <span class="chip"><i class="fa-solid fa-list-check"></i> STREAM</span>
+        </div>
+        <div class="event-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>时间戳</th>
+                <th>事件来源</th>
+                <th>数据量</th>
+                <th>状态</th>
+              </tr>
+            </thead>
+            <tbody id="eventRows">
+              <tr>
+                <td class="mono">14:28:16.082</td>
+                <td><span class="source"><i class="fa-solid fa-cloud-arrow-up"></i> API Gateway</span></td>
+                <td class="mono">8.7 TB</td>
+                <td><span class="badge success">成功</span></td>
+              </tr>
+              <tr>
+                <td class="mono">14:27:54.411</td>
+                <td><span class="source"><i class="fa-solid fa-satellite-dish"></i> IoT Hub</span></td>
+                <td class="mono">2.3 TB</td>
+                <td><span class="badge warning">延迟</span></td>
+              </tr>
+              <tr>
+                <td class="mono">14:27:21.638</td>
+                <td><span class="source"><i class="fa-solid fa-cart-shopping"></i> Trade Stream</span></td>
+                <td class="mono">5.1 TB</td>
+                <td><span class="badge success">成功</span></td>
+              </tr>
+              <tr>
+                <td class="mono">14:26:49.203</td>
+                <td><span class="source"><i class="fa-solid fa-mobile-screen-button"></i> App Telemetry</span></td>
+                <td class="mono">1.8 TB</td>
+                <td><span class="badge success">成功</span></td>
+              </tr>
+              <tr>
+                <td class="mono">14:26:10.775</td>
+                <td><span class="source"><i class="fa-solid fa-database"></i> Lakehouse ETL</span></td>
+                <td class="mono">624 GB</td>
+                <td><span class="badge danger">告警</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card donut-card" style="animation-delay: 480ms;">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">设备占比</h2>
+            <span class="card-note">活跃终端访问分布</span>
+          </div>
+        </div>
+        <div class="chart compact-chart" id="deviceChart"></div>
+      </section>
+
+      <section class="card radar-card" style="animation-delay: 540ms;">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">健康雷达</h2>
+            <span class="card-note">核心能力评分</span>
+          </div>
+        </div>
+        <div class="chart compact-chart" id="radarChart"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const palette = {
+      cyan: "#00f2ff",
+      green: "#00ffaa",
+      purple: "#7c3aff",
+      amber: "#ffcc66",
+      red: "#ff5577",
+      text: "#edf7ff",
+      muted: "#8fa7bd"
+    };
+
+    const charts = {};
+    const kpiState = {
+      total: 18.72,
+      qps: 46.38,
+      health: 99.36,
+      alarms: 27
+    };
+
+    const trafficHours = Array.from({ length: 24 }, (_, index) => {
+      const hour = (new Date().getHours() - 23 + index + 24) % 24;
+      return `${String(hour).padStart(2, "0")}:00`;
+    });
+
+    function randomAround(base, range) {
+      return +(base + (Math.random() - 0.5) * range).toFixed(2);
+    }
+
+    function createTrafficData() {
+      return trafficHours.map((_, index) => {
+        const wave = Math.sin(index / 3.2) * 14 + Math.cos(index / 5) * 8;
+        const rush = index > 15 ? (index - 15) * 2.2 : 0;
+        return Math.max(30, Math.round(78 + wave + rush + Math.random() * 16));
+      });
+    }
+
+    function initClock() {
+      const clock = document.getElementById("clock");
+      const update = () => {
+        const now = new Date();
+        const time = now.toLocaleTimeString("zh-CN", {
+          hour12: false,
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit"
+        });
+        clock.textContent = time;
+      };
+      update();
+      setInterval(update, 1000);
+    }
+
+    function animateCounter(element, target, decimals = 0) {
+      const duration = 900;
+      const start = Number(element.textContent.replace(/,/g, "")) || 0;
+      const startTime = performance.now();
+
+      const step = (now) => {
+        const progress = Math.min((now - startTime) / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const value = start + (target - start) * eased;
+        element.textContent = value.toLocaleString("zh-CN", {
+          minimumFractionDigits: decimals,
+          maximumFractionDigits: decimals
+        });
+
+        if (progress < 1) {
+          requestAnimationFrame(step);
+        }
+      };
+
+      requestAnimationFrame(step);
+    }
+
+    function animateAllCounters() {
+      document.querySelectorAll(".counter").forEach((counter) => {
+        const target = Number(counter.dataset.value);
+        const decimals = Number.isInteger(target) ? 0 : 2;
+        animateCounter(counter, target, decimals);
+      });
+    }
+
+    function chartBase() {
+      return {
+        backgroundColor: "transparent",
+        textStyle: {
+          color: palette.muted,
+          fontFamily: "Inter"
+        },
+        tooltip: {
+          trigger: "axis",
+          backgroundColor: "rgba(5, 12, 26, 0.92)",
+          borderColor: "rgba(0, 242, 255, 0.35)",
+          borderWidth: 1,
+          textStyle: { color: palette.text },
+          extraCssText: "box-shadow: 0 0 24px rgba(0,242,255,.18); border-radius: 12px;"
+        },
+        grid: {
+          left: 44,
+          right: 22,
+          top: 44,
+          bottom: 34
+        }
+      };
+    }
+
+    function initTrafficChart() {
+      const chart = echarts.init(document.getElementById("trafficChart"));
+      const data = createTrafficData();
+      chart.setOption({
+        ...chartBase(),
+        legend: {
+          top: 0,
+          right: 4,
+          textStyle: { color: palette.muted },
+          itemWidth: 12,
+          itemHeight: 8
+        },
+        xAxis: {
+          type: "category",
+          boundaryGap: false,
+          data: trafficHours,
+          axisLine: { lineStyle: { color: "rgba(0,242,255,.22)" } },
+          axisLabel: { color: palette.muted },
+          axisTick: { show: false }
+        },
+        yAxis: {
+          type: "value",
+          name: "万次/s",
+          nameTextStyle: { color: palette.muted },
+          splitLine: { lineStyle: { color: "rgba(143,167,189,.10)" } },
+          axisLabel: { color: palette.muted }
+        },
+        series: [
+          {
+            name: "请求量",
+            type: "line",
+            smooth: true,
+            symbol: "circle",
+            symbolSize: 7,
+            data,
+            lineStyle: {
+              width: 3,
+              color: palette.cyan,
+              shadowColor: "rgba(0,242,255,.62)",
+              shadowBlur: 14
+            },
+            itemStyle: {
+              color: palette.cyan,
+              borderColor: "#08111f",
+              borderWidth: 2
+            },
+            areaStyle: {
+              color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                { offset: 0, color: "rgba(0,242,255,.46)" },
+                { offset: 0.55, color: "rgba(124,58,255,.18)" },
+                { offset: 1, color: "rgba(0,242,255,0)" }
+              ])
+            }
+          },
+          {
+            name: "预测负载",
+            type: "line",
+            smooth: true,
+            symbol: "none",
+            data: data.map((value, index) => Math.round(value * (0.82 + Math.sin(index / 4) * 0.04))),
+            lineStyle: {
+              width: 2,
+              type: "dashed",
+              color: palette.green
+            }
+          }
+        ]
+      });
+      charts.traffic = chart;
+    }
+
+    function initSourceChart() {
+      const chart = echarts.init(document.getElementById("sourceChart"));
+      chart.setOption({
+        ...chartBase(),
+        grid: { left: 92, right: 24, top: 20, bottom: 24 },
+        tooltip: { ...chartBase().tooltip, trigger: "axis", axisPointer: { type: "shadow" } },
+        xAxis: {
+          type: "value",
+          splitLine: { lineStyle: { color: "rgba(143,167,189,.10)" } },
+          axisLabel: { color: palette.muted },
+          axisLine: { show: false }
+        },
+        yAxis: {
+          type: "category",
+          data: ["IoT", "交易", "移动端", "API", "离线ETL", "日志"],
+          axisLine: { show: false },
+          axisTick: { show: false },
+          axisLabel: { color: palette.text, fontWeight: 700 }
+        },
+        series: [
+          {
+            name: "入湖量 TB",
+            type: "bar",
+            data: [126, 98, 88, 72, 54, 39],
+            barWidth: 14,
+            itemStyle: {
+              borderRadius: [0, 10, 10, 0],
+              color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                { offset: 0, color: "rgba(124,58,255,.86)" },
+                { offset: 1, color: "rgba(0,242,255,.95)" }
+              ]),
+              shadowColor: "rgba(0,242,255,.35)",
+              shadowBlur: 14
+            }
+          }
+        ]
+      });
+      charts.source = chart;
+    }
+
+    function initDeviceChart() {
+      const chart = echarts.init(document.getElementById("deviceChart"));
+      chart.setOption({
+        backgroundColor: "transparent",
+        tooltip: {
+          trigger: "item",
+          backgroundColor: "rgba(5, 12, 26, 0.92)",
+          borderColor: "rgba(0, 242, 255, 0.35)",
+          textStyle: { color: palette.text }
+        },
+        legend: {
+          bottom: 0,
+          textStyle: { color: palette.muted },
+          itemWidth: 10,
+          itemHeight: 10
+        },
+        series: [
+          {
+            name: "设备占比",
+            type: "pie",
+            radius: ["54%", "74%"],
+            center: ["50%", "43%"],
+            avoidLabelOverlap: true,
+            label: {
+              color: palette.text,
+              formatter: "{b}\n{d}%"
+            },
+            labelLine: {
+              lineStyle: { color: "rgba(237,247,255,.38)" }
+            },
+            itemStyle: {
+              borderColor: "#08111f",
+              borderWidth: 3
+            },
+            data: [
+              { value: 48, name: "移动端", itemStyle: { color: palette.cyan } },
+              { value: 28, name: "桌面端", itemStyle: { color: palette.purple } },
+              { value: 16, name: "IoT", itemStyle: { color: palette.green } },
+              { value: 8, name: "其他", itemStyle: { color: palette.amber } }
+            ]
+          }
+        ]
+      });
+      charts.device = chart;
+    }
+
+    function initRadarChart() {
+      const chart = echarts.init(document.getElementById("radarChart"));
+      chart.setOption({
+        backgroundColor: "transparent",
+        tooltip: {
+          backgroundColor: "rgba(5, 12, 26, 0.92)",
+          borderColor: "rgba(0, 242, 255, 0.35)",
+          textStyle: { color: palette.text }
+        },
+        radar: {
+          center: ["50%", "50%"],
+          radius: "66%",
+          splitNumber: 4,
+          indicator: [
+            { name: "计算", max: 100 },
+            { name: "存储", max: 100 },
+            { name: "网络", max: 100 },
+            { name: "安全", max: 100 },
+            { name: "稳定", max: 100 }
+          ],
+          axisName: { color: palette.muted, fontSize: 11 },
+          axisLine: { lineStyle: { color: "rgba(0,242,255,.22)" } },
+          splitLine: { lineStyle: { color: "rgba(0,242,255,.16)" } },
+          splitArea: {
+            areaStyle: {
+              color: ["rgba(0,242,255,.025)", "rgba(124,58,255,.04)"]
+            }
+          }
+        },
+        series: [
+          {
+            type: "radar",
+            data: [
+              {
+                value: [96, 91, 88, 94, 99],
+                name: "健康度",
+                symbol: "circle",
+                symbolSize: 5,
+                lineStyle: { color: palette.green, width: 2 },
+                itemStyle: { color: palette.green },
+                areaStyle: { color: "rgba(0,255,170,.22)" }
+              }
+            ]
+          }
+        ]
+      });
+      charts.radar = chart;
+    }
+
+    function resizeCharts() {
+      Object.values(charts).forEach((chart) => chart.resize());
+    }
+
+    function refreshKpis() {
+      kpiState.total = randomAround(kpiState.total, 0.18);
+      kpiState.qps = randomAround(kpiState.qps, 4.2);
+      kpiState.health = Math.min(99.98, Math.max(96.5, randomAround(kpiState.health, 0.65)));
+      kpiState.alarms = Math.max(8, Math.round(kpiState.alarms + (Math.random() - 0.55) * 8));
+
+      const values = [kpiState.total, kpiState.qps, kpiState.health, kpiState.alarms];
+      document.querySelectorAll(".counter").forEach((counter, index) => {
+        const value = values[index];
+        counter.dataset.value = value;
+        animateCounter(counter, value, Number.isInteger(value) ? 0 : 2);
+      });
+    }
+
+    function refreshCharts() {
+      const trafficData = createTrafficData();
+      charts.traffic.setOption({
+        series: [
+          { data: trafficData },
+          { data: trafficData.map((value, index) => Math.round(value * (0.82 + Math.sin(index / 4) * 0.04))) }
+        ]
+      });
+
+      charts.source.setOption({
+        series: [{
+          data: [126, 98, 88, 72, 54, 39].map((value) => Math.max(24, Math.round(value + (Math.random() - 0.5) * 24)))
+        }]
+      });
+
+      charts.device.setOption({
+        series: [{
+          data: [
+            { value: Math.round(randomAround(48, 5)), name: "移动端", itemStyle: { color: palette.cyan } },
+            { value: Math.round(randomAround(28, 4)), name: "桌面端", itemStyle: { color: palette.purple } },
+            { value: Math.round(randomAround(16, 3)), name: "IoT", itemStyle: { color: palette.green } },
+            { value: Math.round(randomAround(8, 2)), name: "其他", itemStyle: { color: palette.amber } }
+          ]
+        }]
+      });
+    }
+
+    function refreshEvents() {
+      const rows = [
+        ["API Gateway", "fa-cloud-arrow-up", "成功", "success"],
+        ["IoT Hub", "fa-satellite-dish", "延迟", "warning"],
+        ["Trade Stream", "fa-cart-shopping", "成功", "success"],
+        ["App Telemetry", "fa-mobile-screen-button", "成功", "success"],
+        ["Lakehouse ETL", "fa-database", "告警", "danger"]
+      ];
+      const now = new Date();
+      const html = rows.map((item, index) => {
+        const time = new Date(now.getTime() - index * 36000);
+        const stamp = `${String(time.getHours()).padStart(2, "0")}:${String(time.getMinutes()).padStart(2, "0")}:${String(time.getSeconds()).padStart(2, "0")}.${String(Math.floor(Math.random() * 900 + 100))}`;
+        const size = Math.random() > 0.24
+          ? `${randomAround(1.2 + index * 1.4, 1.8)} TB`
+          : `${Math.round(randomAround(620, 160))} GB`;
+        return `
+          <tr>
+            <td class="mono">${stamp}</td>
+            <td><span class="source"><i class="fa-solid ${item[1]}"></i> ${item[0]}</span></td>
+            <td class="mono">${size}</td>
+            <td><span class="badge ${item[3]}">${item[2]}</span></td>
+          </tr>
+        `;
+      }).join("");
+      document.getElementById("eventRows").innerHTML = html;
+    }
+
+    function bindRefresh() {
+      const button = document.getElementById("refreshBtn");
+      button.addEventListener("click", () => {
+        document.body.classList.add("is-refreshing");
+        refreshKpis();
+        refreshCharts();
+        refreshEvents();
+        setTimeout(() => document.body.classList.remove("is-refreshing"), 700);
+      });
+    }
+
+    window.addEventListener("load", () => {
+      initClock();
+      initTrafficChart();
+      initSourceChart();
+      initDeviceChart();
+      initRadarChart();
+      animateAllCounters();
+      bindRefresh();
+      resizeCharts();
+    });
+
+    window.addEventListener("resize", resizeCharts);
+  </script>
+</body>
+</html>
